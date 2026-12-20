@@ -1,0 +1,60 @@
+Blind review PASS 1
+model: meituan/longcat-2.5:free
+command: hermes -z <review prompt> -m meituan/longcat-2.5:free --provider nous
+started: 2026-12-20 (cron run)
+exit_code: 0
+elapsed_seconds: 414
+---
+MODEL: upstage/solar-mini4:free
+
+SCOPE: Read fully: evidence/DESIGN.md, stream_liveness/guard.py, threaded.py, cli.py, __init__.py, tests/test_guard.py, test_naive.py, test_threaded.py, test_cli.py, evidence/tests.txt, evidence/before_after.txt, examples/before_after.py. Also read for evidence/usability/secrets: README.md, DESCRIPTION.md, SECURITY.md, pyproject.toml, architecture.mmd, examples/producers/{stall,silent,steady}.py, evidence/PAIN.md. Ran the suite once (18 tests, OK, 6.659s, exit 0) and read-only probes; no files modified, no installs, no subagents. Note: files had mtimes 10:10-10:11 during the review; re-run after any further edits.
+
+FINDINGS:
+
+F1 [critical] cli.py:88-89 + threaded.py:85-93 — CLI cleanup blocks on a source blocked in a read (stdin), so the process does not exit until the writer closes/EOF. Repro: `python3 -c "import time; time.sleep(30)" | python3 -m stream_liveness --ttfb 0.5 --idle 2` did not exit within 8s; with a writer that exits at 4s without writing, it exited at 4.05s but the report showed elapsed_seconds 2.251 and code stream_no_first_byte — the guard fired at 2.25s, yet exit was delayed until EOF. The primary use case (dead but still-open stream) hangs instead of exiting 6. Minimal fix: do not block cleanup on a read-blocked source — e.g. cli.main should not close sys.stdin.buffer on the error path (or ThreadedStream.close must not block/jump on a source whose pump is still alive; close with a timeout / skip the source close and let process exit reclaim it). Add a regression test with an open silent writer asserting exit within ttfb+idle+~1s.
+Related test defect: test_silent_producer_exits_6 passes at ~3.04s, not at the 2.25s deadline, and asserts only rc 6 — it passes for the wrong reason (no timing assertion; its writer eventually writes/exits).
+
+F2 [major] guard.py:255-266 with 304-306 — the first-substantive-chunk TTFB check runs after the current chunk has already been marked progress, so any prior keepalive/empty chunk disables TTFB for the first real data chunk. Repro: feed(b": ping\n") at t=0, then feed(b"data: x\n") at t=6 with ttfb_timeout=5 → accepted (StreamNoFirstByte expected). DESIGN.md:24-25 promises this. Minimal fix: before updating _last_progress_at, if this chunk is progress, _last_progress_at is None, _first_byte_at is not None, and now-_first_byte_at > ttfb_timeout → raise StreamNoFirstByte (or evaluate the deadline pre-update). Add a regression test; the existing test_first_byte_after_ttfb_is_rejected only covers the no-prior-chunk path.
+
+F3 [major] guard.py:116-126 — _default_progress treats a chunk as keepalive if it starts with ":" and never inspects later lines; a multi-event chunk (comment line plus data line, common in buffered socket reads) is classified keepalive and does not reset idle. Repro: classify_chunk(b": ping\ndata: hello\n") == (False, "keepalive"); feeding it after 4s with idle 3 raises StreamStalled even though it contains data. DESIGN.md:16-20 treats SSE comments as lines; a comment is a line, not the whole chunk. Minimal fix: split on lines; keepalive only if every non-empty line is a comment/whitespace; progress if any line has non-comment content. Add a test with the multi-event chunk.
+
+F4 [major] guard.py:246-254 and 290-297 — when ttfb_timeout==0 (accepted: only negative is rejected), _check returns early before the ceiling check, so the ceiling is not enforced; the CLI accepts --ttfb 0. Repro: guard(ttfb=0, ceiling=5).check() at t=6 with no bytes → no raise; CLI `--ttfb 0` on a silent writer hangs (no exit 5/6). Minimal fix: enforce the ceiling before the first-byte early return (and in feed before the ttfb-gated pre-check); decide/document whether 0 means "TTFB disabled" — if so, the ceiling must still apply. Add a test (ttfb=0, silent, ceiling=5 → StreamCeiling) and a CLI test (--ttfb 0 silent exits 5 at the ceiling).
+
+F5 [minor] guard.py:309-313 + cli.py:101-105 — finish_marker_seen is set if "[DONE]" is a substring anywhere, so --require-finish exits 0 on a truncated stream whose model text contains "[DONE]". Repro: `printf 'data: here is a [DONE] inside...\n' | python -m stream_liveness --require-finish` → rc 0, finish_marker_seen true. Minimal fix: require a standalone line/token exactly "[DONE]" (or a JSON data field equal to it and final), not a substring; add positive/negative tests.
+
+F6 [minor] guard.py:303 and 220-225 — with require_progress=False, every chunk including zero-length resets _last_any_at, so empty chunks reset the idle clock; feed(None) returns early uncounted while feed(b"") is counted (inconsistent). Repro: require_progress=False, idle 5, ten empty chunks 1s apart → diagnostic idle_seconds 0.0 after 10s. Minimal fix: ignore zero-length chunks for timing and make None/b"" consistent (both ignored, or both counted but not anchoring); add a test.
+
+F7 [minor] threaded.py:77-79 vs architecture.mmd — the guard is fed in __next__ (consumer), not in the reader thread as the diagram shows (P->G feed); the deadline is anchored to consumption, not production, and the "hard deadline" is only as hard as the consumer's next() calls. Minimal fix: feed in _pump, catch StreamError → queue ("error", exc), and have __next__ only dequeue (or make the diagram accurate if pull-based is intended); add a test with a slow consumer and a stalled source.
+
+F8 [minor] threaded.py:83 — after a source error, __next__ raises the payload without setting _closed, so the iterator is not terminal: the next next() waits idle and raises StreamStalled, then StopIteration (reproduced). Minimal fix: on "error", set _closed and a sticky error; subsequent next() re-raises the same error or raises StopIteration; add a test.
+
+F9 [minor] threaded.py (no finalizer) + SECURITY.md:12-13 — abandoning iteration without close() leaves the source open and a daemon pump thread alive (reproduced: source not closed, one alive non-main thread); SECURITY.md claims it "closes it on failure". Minimal fix: weakref.finalize(self, close)/__del__ and document the context-manager requirement; add a close/leak test (accounting for GC timing).
+
+F10 [minor] coverage/evidence — tests/test_cli.py:37-84 covers 0/3/4/6 but not 5 (ceiling); no --allow-keepalive, multi-line, TTFB-after-keepalive, [DONE]-standalone, empty/None, or threaded close/leak tests. README.md:53 says CLI exit codes are covered by tests/test_cli.py, but exit 5 isn't; evidence/tests.txt has no exit-5 row. Minimal fix: add the missing tests (especially CLI ceiling and the open-writer hang), re-run, refresh tests.txt, and narrow the README claim.
+
+F11 [minor] docs — DESCRIPTION.md:13 claims "12 s/90 s watchdog" for Hermes #159376, which is not in PAIN.md/DESCRIPTION.md (unbacked specific numbers); cli.py:3-8 documents 0/3/4/5/6 but not argparse exit 2; README quick start catches only StreamStalled, not StreamNoFirstByte/StreamCeiling. Minimal fix: source or remove the 12s/90s claim; document exit 2 and the stdout error report; broaden the example's except clause.
+
+F12 [minor] cli.py:91-107 + guard.py:324-326 — the success path never calls guard.check(); a stream that ends after the ceiling without a triggering chunk reports exit 0 (finish() does not raise). Minimal fix: call guard.check() on the success path and map StreamCeiling to exit 5 (or make finish() check the ceiling); add a boundary test (last chunk before ceiling, end after ceiling, no further chunk).
+
+EVIDENCE CHECK:
+
+evidence/tests.txt
+- "Ran 18 tests ... OK / exit=0" — REPRODUCED. `python3 -m unittest discover -s tests -t . -v` → 18 tests, OK, 6.659s, exit 0. All 18 test IDs in the file exist and pass. Elapsed differs by 0.01s (nondeterministic, immaterial).
+- The file contains no exit-5/ceiling CLI test, no open-writer hang test, no multi-line/TTFB-after-keepalive/empty/[DONE] tests. It accurately reports the current suite, but the suite is weaker than the docs imply (F10) — a coverage gap, not a false claim in the file.
+- test_silent_producer_exits_6 passes but at ~3.04s (writer writes/exits at 3s), not the 2.25s deadline, and asserts only rc 6 — passes for the wrong reason (F1).
+
+evidence/before_after.txt
+- "naive wall-clock watchdog: FAILED (... 40.0s)" — REPRODUCED. `python3 examples/before_after.py` prints exactly that and exits 0.
+- "progress-aware guard: PASSED (4/4 chunks delivered)" — REPRODUCED. Same run prints exactly that.
+- Caveat: the demo uses FakeClock with injected 20s advances, not wall-clock; 40.0s is simulated, and the file/output does not say so. It proves the logic, not a measured real stall. DESIGN.md:65-67 describes the same fake-clock regression test; that is acceptable for determinism, but the evidence should label it simulated.
+
+Also checked (not required, but part of evidence integrity): PAIN.md issue references resolve via the GitHub API — #128167 (1 comment, 2026-09-29, body contains 610) and #159376 (2 comments, 2026-11-23, body contains 23.3) match; the other four return 200 with matching titles. DESCRIPTION.md's "12 s/90 s watchdog" is not in those sources (F11).
+
+SECRETS/PII: CLEAN. Broad grep across all files (including hidden, binary-safe) for tokens, emails, private IPs, home paths, and chat ids: no hits. The only sentinel is the fake test string "SUPERSECRETPROMPTSNIFF" at tests/test_guard.py:90 (test fixture, not a credential). pyproject author is a handle with no email; no .env or key files.
+
+VERDICT: FAIL (F1 critical; F2-F4 major).
+
+TOP 3 ACTIONS:
+1. Fix F1: stop cleanup from blocking on a read-blocked source (do not close stdin in the CLI error path; make ThreadedStream.close non-blocking/jump-free for a source still being read) and add a regression test with an open silent writer asserting exit within ttfb+idle+~1s. Change test_silent_producer_exits_6 to assert timing and cover an open writer, so it cannot pass late/at EOF.
+2. Fix F2 (TTFB check before marking the current chunk progress) and F3 (line-aware keepalive classification) with regression tests: keepalive-then-late-data must raise StreamNoFirstByte; b": ping\ndata: hello\n" must be progress, not keepalive.
+3. Fix F4 (ceiling enforced even with ttfb=0), F5 ("[DONE]" only as a standalone marker), F6 (empty chunks must not reset idle; make None/b"" consistent), and add the missing negative/CLI tests (exit 5, --allow-keepalive-only, empty/None, [DONE] false positive); re-run the suite and refresh evidence/tests.txt.

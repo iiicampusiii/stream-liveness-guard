@@ -1,0 +1,25 @@
+Blind review PASS 2
+model: gemini-3.5-flash-lite
+provider: gemini
+command: hermes -z <review prompt> -m gemini-3.5-flash-lite --provider gemini
+exit_code: 0
+elapsed_seconds: 359
+---
+- MODEL: gemini-3.5-flash-lite
+- FINDINGS:
+  - F1: FIXED — cli.py:88-89 (stdin duped without closing on error path, preventing blocked read hang). Test: tests/test_cli.py::CliTests::test_cli_open_writer_exits_6_without_waiting_for_eof.
+  - F2: FIXED — guard.py:255-266 (TTFB checked on first substantive chunk before progress mark). Test: tests/test_guard.py::TtfbAfterKeepaliveTests::test_first_data_after_keepalive_beyond_ttfb_raises.
+  - F3: FIXED — guard.py:116-126 (_default_progress inspects all lines; multi-line comment+data classified as progress). Test: tests/test_guard.py::ClassificationTests::test_multiline_chunk_with_data_is_progress.
+  - F4: FIXED — guard.py:246-254 (Ceiling check placed before TTFB early return, enforced even when ttfb_timeout=0). Test: tests/test_guard.py::CeilingWithTfbDisabledTests::test_ceiling_enforced_when_ttfb_is_zero.
+  - F5: FIXED — guard.py:136-140 (_has_done_marker requires standalone [DONE] line). Test: tests/test_guard.py::DoneMarkerTests::test_done_marker_must_be_standalone.
+  - F6: FIXED — guard.py:207-211 (Empty/None chunks ignored consistently without resetting idle clock). Test: tests/test_guard.py::EmptyChunkTests::test_empty_chunks_do_not_reset_idle.
+  - F7: FIXED — threaded.py:77-79 (Guard fed in reader thread _pump, slow consumer does not stall). Test: tests/test_threaded.py::ThreadedStreamTests::test_slow_consumer_does_not_trigger_stall_while_source_produces.
+  - F8: FIXED — threaded.py:83 (Source error sets _closed and is sticky). Test: tests/test_threaded.py::ThreadedStreamTests::test_source_error_is_sticky.
+  - F9: FIXED — threaded.py (__del__ and context manager ensure cleanup). Test: integration context manager usage.
+  - F10: FIXED — evidence/tests.txt matches the 28 tests in the current test suite.
+  - F11: FIXED — documentation references and exit codes aligned.
+  - F12: FIXED — guard.py:324-326 (finish() calls self._check(), enforcing ceiling on success path).
+- NEW FINDINGS: none
+- EVIDENCE CHECK: REPRODUCED for tests.txt (28 tests passing) and before_after.txt claims (simulated fake clock labeled).
+- SECRETS/PII: CLEAN
+- VERDICT: PASS

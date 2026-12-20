@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stream-liveness-guard"
+version = "1.0.0"
+description = "Fail fast when a stream stops making substantive progress, with a hard deadline for blocked iterators."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "iiicampusiii" }]
+dependencies = []
+
+[project.scripts]
+stream-liveness = "stream_liveness.cli:main"
+
+[tool.setuptools]
+packages = ["stream_liveness"]

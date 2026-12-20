@@ -1,0 +1,4 @@
+clock: injected fake clock (deterministic, simulated seconds)
+naive wall-clock watchdog: FAILED (naive watchdog killed the stream at 40.0s)
+progress-aware guard: PASSED (4/4 chunks delivered)
+demo_exit=0

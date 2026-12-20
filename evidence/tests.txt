@@ -1,0 +1,34 @@
+test_blocked_producer_exits_3 (tests.test_cli.CliTests.test_blocked_producer_exits_3) ... ok
+test_cli_allow_keepalive_only (tests.test_cli.CliTests.test_cli_allow_keepalive_only) ... ok
+test_cli_ceiling_exits_5 (tests.test_cli.CliTests.test_cli_ceiling_exits_5) ... ok
+test_cli_open_writer_exits_6_without_waiting_for_eof (tests.test_cli.CliTests.test_cli_open_writer_exits_6_without_waiting_for_eof) ... ok
+test_require_finish_without_marker_exits_4 (tests.test_cli.CliTests.test_require_finish_without_marker_exits_4) ... ok
+test_silent_producer_exits_6 (tests.test_cli.CliTests.test_silent_producer_exits_6) ... ok
+test_steady_stream_exits_zero (tests.test_cli.CliTests.test_steady_stream_exits_zero) ... ok
+test_ceiling_stops_slow_progressing_streams (tests.test_guard.CeilingTests.test_ceiling_stops_slow_progressing_streams) ... ok
+test_ceiling_enforced_when_ttfb_is_zero (tests.test_guard.CeilingWithTfbDisabledTests.test_ceiling_enforced_when_ttfb_is_zero) ... ok
+test_classify_kinds (tests.test_guard.ClassificationTests.test_classify_kinds) ... ok
+test_multiline_chunk_with_data_is_progress (tests.test_guard.ClassificationTests.test_multiline_chunk_with_data_is_progress) ... ok
+test_dead_stream_fails_fast_with_diagnostic (tests.test_guard.DeadStreamTests.test_dead_stream_fails_fast_with_diagnostic) ... ok
+test_diagnostic_contains_no_chunk_content (tests.test_guard.DeadStreamTests.test_diagnostic_contains_no_chunk_content) ... ok
+test_done_marker_must_be_standalone (tests.test_guard.DoneMarkerTests.test_done_marker_must_be_standalone) ... ok
+test_empty_chunks_do_not_reset_idle (tests.test_guard.EmptyChunkTests.test_empty_chunks_do_not_reset_idle) ... ok
+test_keepalives_do_not_count_as_progress (tests.test_guard.HealthyStreamTests.test_keepalives_do_not_count_as_progress) ... ok
+test_reasoning_bursts_with_23s_gaps_pass (tests.test_guard.HealthyStreamTests.test_reasoning_bursts_with_23s_gaps_pass) ... ok
+test_steady_stream_passes (tests.test_guard.HealthyStreamTests.test_steady_stream_passes) ... ok
+test_watch_stream_does_not_preread (tests.test_guard.LazinessTests.test_watch_stream_does_not_preread) ... ok
+test_first_byte_after_ttfb_is_rejected (tests.test_guard.TfbTests.test_first_byte_after_ttfb_is_rejected) ... ok
+test_no_bytes_within_ttfb (tests.test_guard.TfbTests.test_no_bytes_within_ttfb) ... ok
+test_first_data_after_keepalive_beyond_ttfb_raises (tests.test_guard.TtfbAfterKeepaliveTests.test_first_data_after_keepalive_beyond_ttfb_raises) ... ok
+test_naive_kills_healthy_stream_but_guard_does_not (tests.test_naive.NaiveRegressionTests.test_naive_kills_healthy_stream_but_guard_does_not) ... ok
+test_blocked_source_is_interrupted (tests.test_threaded.ThreadedStreamTests.test_blocked_source_is_interrupted) ... ok
+test_slow_but_progressing_stream_passes (tests.test_threaded.ThreadedStreamTests.test_slow_but_progressing_stream_passes) ... ok
+test_slow_consumer_does_not_trigger_stall_while_source_produces (tests.test_threaded.ThreadedStreamTests.test_slow_consumer_does_not_trigger_stall_while_source_produces) ... ok
+test_source_error_is_sticky (tests.test_threaded.ThreadedStreamTests.test_source_error_is_sticky) ... ok
+test_source_exception_propagates (tests.test_threaded.ThreadedStreamTests.test_source_exception_propagates) ... ok
+
+----------------------------------------------------------------------
+Ran 28 tests in 15.542s
+
+OK
+exit=0

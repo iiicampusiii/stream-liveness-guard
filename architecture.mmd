@@ -1,0 +1,10 @@
+flowchart LR
+    C[Consumer] --> T[ThreadedStream]
+    T --> P[Reader thread]
+    P --> S[Source iterator]
+    P --> G[StreamGuard]
+    G -->|progress| T
+    T -->|chunk| C
+    G -->|StreamStalled / StreamCeiling / StreamNoFirstByte| T
+    T -->|raise| C
+    G -.->|idle clock anchored to last substantive chunk| G
