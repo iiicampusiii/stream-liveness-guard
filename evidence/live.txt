@@ -1,0 +1,12 @@
+Live verification — 2026-12-20
+
+$ gh api repos/iiicampusiii/stream-liveness-guard --jq '{full_name,visibility,default_branch,description,topic_count,topics}'
+{"default_branch":"main","description":"Fail fast when a model or HTTP stream stops making substantive progress: progress-aware idle, TTFB and ceiling bounds, hard deadline for blocked iterators, redacted diagnostics. Stdlib-only Python.","full_name":"iiicampusiii/stream-liveness-guard","topic_count":9,"topics":"http-client, llm, observability, python, resilience, sse, stdlib, stream-processing, timeouts","visibility":"public"}
+
+$ curl -s -o /dev/null -w '%{http_code}' https://github.com/iiicampusiii/stream-liveness-guard
+200
+
+$ gh api repos/.../contents/README.md --jq .size
+5358
+
+GATE: HTTP 200 and topics readback confirmed
