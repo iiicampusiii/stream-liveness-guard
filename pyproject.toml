@@ -9,7 +9,7 @@ description = "Fail fast when a stream stops making substantive progress, with a
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
-authors = [{ name = "iiicampusiii" }]
+authors = [{ name = "iiicamposiii" }]
 dependencies = []
 
 [project.scripts]
